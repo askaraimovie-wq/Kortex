@@ -1,0 +1,72 @@
+name: Build Kortex VST3 (Win64)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-windows-vst3:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Read Kortex Version from CMakeLists.txt
+        id: ver
+        shell: pwsh
+        run: |
+          $txt = Get-Content CMakeLists.txt -Raw
+          $maj = if ($txt -match 'KORTEX_VERSION_MAJOR\s+(\d+)') { $Matches[1] } else { '1' }
+          $min = if ($txt -match 'KORTEX_VERSION_MINOR\s+(\d+)') { $Matches[1] } else { '1' }
+          $pat = if ($txt -match 'KORTEX_VERSION_PATCH\s+(\d+)') { $Matches[1] } else { '0' }
+          $ver = "$maj.$min.$pat"
+          Write-Host "Detected Kortex Version: v$ver"
+          echo "version=$ver" >> $env:GITHUB_OUTPUT
+
+      - name: Clone Steinberg VST3 SDK
+        shell: pwsh
+        run: |
+          git clone --depth 1 https://github.com/steinbergmedia/vst3sdk.git vst3sdk
+          cd vst3sdk
+          git submodule update --init --recursive --depth 1
+          if ($LASTEXITCODE -ne 0) {
+            git submodule update --init --recursive
+          }
+
+      - name: Configure CMake (Win64)
+        run: |
+          cmake -B build -A x64 `
+            -DSMTG_ENABLE_VST3_PLUGIN_EXAMPLES=OFF `
+            -DSMTG_ENABLE_VST3_HOSTING_EXAMPLES=OFF `
+            -DSMTG_ADD_VST3_PLUGINS_SAMPLES=OFF `
+            -DSMTG_ADD_VST3_HOSTING_SAMPLES=OFF `
+            -DSMTG_ADD_VST3_UTILITIES=OFF `
+            -DSMTG_CREATE_PLUGIN_LINK=OFF `
+            -DSMTG_RUN_VST_VALIDATOR=OFF `
+            -DSMTG_ADD_VSTGUI=ON `
+            -DSMTG_ENABLE_VSTGUI_SUPPORT=ON
+
+      - name: Build Kortex VST3 (Release)
+        run: |
+          cmake --build build --config Release --target Kortex --parallel
+
+      - name: Package Kortex VST3 Bundle
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist
+          $vst = Get-ChildItem -Path build -Filter "Kortex.vst3" -Recurse | Select-Object -First 1
+          if (-not $vst) {
+            Write-Error "Kortex.vst3 was not found in build output!"
+            exit 1
+          }
+          Copy-Item -Path $vst.FullName -Destination "dist/Kortex.vst3" -Recurse -Force
+          Write-Host "Successfully packaged Kortex v${{ steps.ver.outputs.version }} from $($vst.FullName)"
+
+      - name: Upload Windows VST3 Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kortex-v${{ steps.ver.outputs.version }}-Win64-VST3
+          path: dist/Kortex.vst3
+          retention-days: 30
