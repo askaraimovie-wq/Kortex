@@ -130,7 +130,6 @@ public:
             case kCtrlVolume:     id = kParamMasterVol;  return kResultTrue;
             case kCtrlPan:        id = kParamMasterPan;  return kResultTrue;
             case kCtrlAllNotesOff:
-            case kCtrlAllSoundOff:
                 id = kParamPanic;
                 return kResultTrue;
             default:
@@ -280,4 +279,4 @@ BEGIN_FACTORY_DEF("Noise Mu6ix Studio",
                kVstVersionString,
                KortexProcessor::createInstance)
 
-END_FACTORY_DEF
+END_FACTORY
