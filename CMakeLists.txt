@@ -34,11 +34,20 @@ endif()
 
 add_subdirectory(${vst3sdk_SOURCE_DIR} ${PROJECT_BINARY_DIR}/vst3sdk)
 
-smtg_add_vst3plugin(Kortex
+set(KORTEX_SOURCES
     SamplerEngine.h
     PluginProcessor.cpp
     PluginEditor.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/vstsinglecomponenteffect.cpp
 )
+
+if(WIN32)
+    list(APPEND KORTEX_SOURCES
+        ${vst3sdk_SOURCE_DIR}/public.sdk/source/main/dllmain.cpp
+    )
+endif()
+
+smtg_add_vst3plugin(Kortex ${KORTEX_SOURCES})
 
 target_compile_definitions(Kortex PRIVATE
     KORTEX_VERSION_STR="${KORTEX_VERSION}"
