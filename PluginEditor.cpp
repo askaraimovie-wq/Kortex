@@ -218,6 +218,16 @@ class KortexDropTarget : public DropTargetAdapter {
 public:
     using Callback = std::function<void(const std::vector<std::string>&)>;
     explicit KortexDropTarget(Callback cb) : callback(std::move(cb)) {}
+    virtual ~KortexDropTarget() noexcept = default;
+
+    void remember() noexcept override {
+        refCount.fetch_add(1, std::memory_order_relaxed);
+    }
+    void forget() noexcept override {
+        if (refCount.fetch_sub(1, std::memory_order_acq_rel) == 1) {
+            delete this;
+        }
+    }
 
     DragOperation onDragEnter(DragEventData) override { isHovering = true; return DragOperation::Copy; }
     DragOperation onDragMove(DragEventData) override  { return DragOperation::Copy; }
@@ -248,6 +258,7 @@ public:
     bool isHovering = false;
 
 private:
+    std::atomic<int32_t> refCount{1};
     Callback callback;
 };
 
