@@ -36,10 +36,10 @@ struct ThemePalette {
     CColor bg;
     CColor panel;
     CColor panelAlt;
-    CColor ink;        // Main border & text lines
-    CColor muted;      // Secondary text
-    CColor accent;     // Active highlight (gold/sepia/cyan/etc.)
-    CColor handle;     // Fader / dial thumb
+    CColor ink;
+    CColor muted;
+    CColor accent;
+    CColor handle;
     CColor keyWhite;
     CColor keyBlack;
     bool lightPaper;
@@ -47,61 +47,51 @@ struct ThemePalette {
 
 static inline const ThemePalette& getThemePalette(int idx) {
     static const ThemePalette kThemes[kNumThemes] = {
-        // 0: Paper Sketch (Default) - Warm ivory sketch paper, charcoal ink, sepia-gold accent
         { "PAPER SKETCH",
           CColor(244, 238, 224, 255), CColor(238, 231, 215, 255), CColor(229, 220, 200, 255),
           CColor(42, 38, 34, 255),   CColor(115, 106, 94, 255),  CColor(178, 126, 48, 255),
           CColor(52, 47, 42, 255),   CColor(250, 246, 236, 255), CColor(58, 53, 47, 255), true },
 
-        // 1: Abbey Obsidian - Luxury dark matte charcoal + warm gold
         { "ABBEY OBSIDIAN",
           CColor(22, 21, 19, 255),   CColor(32, 30, 27, 255),   CColor(42, 39, 35, 255),
           CColor(220, 186, 114, 255),CColor(148, 140, 126, 255), CColor(224, 188, 112, 255),
           CColor(245, 240, 230, 255),CColor(228, 222, 210, 255), CColor(30, 28, 26, 255), false },
 
-        // 2: Blueprint Cyan - Architect navy + crisp cyan/ivory lines
         { "BLUEPRINT CYAN",
           CColor(18, 36, 56, 255),   CColor(24, 46, 70, 255),   CColor(32, 58, 86, 255),
           CColor(145, 215, 245, 255),CColor(118, 165, 195, 255), CColor(88, 208, 240, 255),
           CColor(230, 248, 255, 255),CColor(220, 238, 248, 255), CColor(16, 30, 46, 255), false },
 
-        // 3: Dark Sketchbook - Matte black chalk & gold pencil lines
         { "DARK SKETCHBOOK",
           CColor(18, 18, 18, 255),   CColor(27, 27, 27, 255),   CColor(37, 37, 37, 255),
           CColor(225, 218, 202, 255),CColor(140, 136, 128, 255), CColor(214, 174, 92, 255),
           CColor(240, 235, 224, 255),CColor(220, 215, 205, 255), CColor(24, 24, 24, 255), false },
 
-        // 4: Vintage Parchment - Aged antique manuscript + deep sepia ink
         { "VINTAGE PARCHMENT",
           CColor(232, 216, 186, 255),CColor(223, 205, 172, 255),CColor(212, 192, 156, 255),
           CColor(68, 46, 28, 255),   CColor(126, 98, 70, 255),  CColor(156, 86, 34, 255),
           CColor(62, 42, 26, 255),   CColor(242, 230, 206, 255), CColor(74, 52, 34, 255), true },
 
-        // 5: Studio Slate - Cool graphite gray + sky blue
         { "STUDIO SLATE",
           CColor(34, 38, 44, 255),   CColor(44, 49, 57, 255),   CColor(56, 62, 72, 255),
           CColor(198, 210, 224, 255),CColor(136, 148, 164, 255), CColor(110, 185, 235, 255),
           CColor(235, 242, 248, 255),CColor(220, 226, 234, 255), CColor(26, 30, 36, 255), false },
 
-        // 6: Midnight Neon - Pitch black + subtle emerald & amber
         { "MIDNIGHT NEON",
           CColor(12, 15, 16, 255),   CColor(20, 24, 27, 255),   CColor(28, 34, 38, 255),
           CColor(120, 215, 175, 255),CColor(110, 145, 138, 255), CColor(82, 214, 154, 255),
           CColor(225, 245, 235, 255),CColor(215, 228, 222, 255), CColor(15, 18, 20, 255), false },
 
-        // 7: Nordic Frost - Clean light off-white + cool slate blue
         { "NORDIC FROST",
           CColor(238, 242, 246, 255),CColor(230, 235, 241, 255),CColor(220, 226, 234, 255),
           CColor(42, 54, 68, 255),   CColor(110, 124, 140, 255), CColor(48, 118, 196, 255),
           CColor(42, 54, 68, 255),   CColor(250, 252, 255, 255), CColor(46, 58, 72, 255), true },
 
-        // 8: Forest Studio - Deep matte pine-olive + warm brass
         { "FOREST STUDIO",
           CColor(22, 30, 25, 255),   CColor(30, 40, 34, 255),   CColor(39, 52, 44, 255),
           CColor(196, 210, 190, 255),CColor(128, 145, 130, 255), CColor(208, 176, 96, 255),
           CColor(236, 240, 230, 255),CColor(220, 228, 218, 255), CColor(18, 25, 21, 255), false },
 
-        // 9: Crimson Cinema - Dark velvet charcoal + ruby red & ivory
         { "CRIMSON CINEMA",
           CColor(26, 20, 22, 255),   CColor(36, 28, 30, 255),   CColor(48, 36, 39, 255),
           CColor(228, 196, 198, 255),CColor(154, 128, 132, 255), CColor(214, 78, 86, 255),
@@ -112,7 +102,7 @@ static inline const ThemePalette& getThemePalette(int idx) {
 }
 
 struct GlobalUserPrefs {
-    int defaultTheme = 0;       // 0 = Paper Sketch
+    int defaultTheme = 0;
     double defaultZoom = 1.0;
     bool paperTexture = true;
     bool defaultEco = false;
@@ -218,22 +208,7 @@ enum ActionIds {
     kActPunchOn,
     kActReverbOn,
 
-    kActCloseSettings = 180,
-    kActSetAsDefault,
-    kActUseDefault,
-    kActResetFactory,
-    kActPaperTexture,
-    kActModalEco,
-    kActModalCubic,
-    kActZoom50,
-    kActZoom75,
-    kActZoom100,
-    kActZoom125,
-    kActZoom150,
-    kActZoom175,
-
-    kActArt0 = 200,      // 200..205
-    kActTheme0 = 300     // 300..309
+    kActArt0 = 200
 };
 
 class KortexDropTarget : public DropTargetAdapter {
@@ -312,7 +287,6 @@ public:
         const ThemePalette& pal = getThemePalette(activeTheme);
         ctx->setDrawMode(kAntiAliasing | kNonIntegralMode);
 
-        // 1. Background + Sketch Paper Grid & Subtle Paper Grain
         ctx->setFillColor(pal.bg);
         ctx->drawRect(getViewSize(), kDrawFilled);
 
@@ -334,7 +308,6 @@ public:
             }
         }
 
-        // 2. Slim Top Telemetry Bar (y: 8..40)
         drawPanel(ctx, CRect(10, 8, kBaseWidth - 10, 40), 4.0, pal.panel, pal.ink, 1.0);
 
         ctx->setFillColor(engine->getCpuPercent() < 60.0f ? CColor(68, 175, 105, 255) : CColor(215, 78, 70, 255));
@@ -358,7 +331,6 @@ public:
             drawActionBtn(ctx, pal, btn.rect, btn.label, active);
         }
 
-        // 3. Brand & Preset Header Bar (y: 46..82)
         drawPanel(ctx, CRect(10, 46, kBaseWidth - 10, 82), 5.0, pal.panel, pal.ink, 1.1);
 
         ctx->setFont(fontTitle);
@@ -395,7 +367,6 @@ public:
             drawActionBtn(ctx, pal, btn.rect, btn.label, false);
         }
 
-        // 4. Centered 3-Page Switcher Tabs: MAIN | MIX | EDIT (y: 88..116)
         for (const auto& tab : pageTabs) {
             bool isSel = (!settingsOpen) &&
                          ((tab.id == kActTabMain && currentPage == 0) ||
@@ -404,7 +375,6 @@ public:
             drawPageTab(ctx, pal, tab.rect, tab.label, isSel);
         }
 
-        // 5. Page Body (y: 120..532)
         CRect pageBody(10, 120, kBaseWidth - 10, 532);
         if (currentPage == 0) {
             drawMainPage(ctx, pal, pageBody);
@@ -414,10 +384,8 @@ public:
             drawEditPage(ctx, pal, pageBody);
         }
 
-        // 6. Bottom Hover Info + Virtual Piano Keyboard (y: 538..670)
         drawBottomKeyboardArea(ctx, pal, CRect(10, 538, kBaseWidth - 10, kBaseHeight - 10));
 
-        // 7. Settings Modal Overlay (10 Themes + Default Switch + Engine Options)
         if (settingsOpen) {
             drawSettingsModal(ctx, pal);
         }
@@ -508,4 +476,44 @@ public:
         for (const auto& c : topControls)  if (c.rect.pointInside(p)) { foundDesc = c.hoverDesc; break; }
         if (!foundDesc) for (const auto& c : pageControls) if (c.rect.pointInside(p)) { foundDesc = c.hoverDesc; break; }
         if (!foundDesc) for (const auto& b : topButtons)   if (b.rect.pointInside(p)) { foundDesc = b.hoverDesc; break; }
-        if (!foundDesc) for (const auto& b : pageButtons)  if (b.rect.pointInside
+        if (!foundDesc) for (const auto& b : pageButtons)  if (b.rect.pointInside(p)) { foundDesc = b.hoverDesc; break; }
+        if (!foundDesc && keyboardRect.pointInside(p)) {
+            int n = hitTestKeyboard(p);
+            if (n >= 0) {
+                static char noteTip[64];
+                std::snprintf(noteTip, sizeof(noteTip), "Piano Key %s (MIDI %d) — Click or play MIDI", midiNoteToString(n).c_str(), n);
+                foundDesc = noteTip;
+            }
+        }
+        const char* nextTip = foundDesc ? foundDesc : "Hover over controls for contextual details  |  Drag .WAV or .kortex anywhere";
+        if (hoverText != nextTip) {
+            hoverText = nextTip;
+            invalid();
+        }
+    }
+
+    void onMouseUpEvent(MouseUpEvent& event) override {
+        if (isDraggingCtl) {
+            if (controller) controller->endEdit(draggingCtl.paramId);
+            isDraggingCtl = false;
+            event.consumed = true;
+            invalid();
+        }
+        if (mouseHeldNote >= 0) {
+            engine->noteOff(mouseHeldNote);
+            mouseHeldNote = -1;
+            event.consumed = true;
+            invalid();
+        }
+    }
+
+    void onMouseWheelEvent(MouseWheelEvent& event) override {
+        if (settingsOpen) return;
+        CPoint p = event.mousePosition;
+        float step = event.modifiers.has(ModifierKey::Shift) ? 0.01f : 0.04f;
+        float dir = (event.deltaY > 0) ? step : -step;
+
+        for (const auto& c : topControls) {
+            if (c.rect.pointInside(p)) {
+                setParamFromUI(c.paramId, std::max(0.0f, std::min(1.0f, engine->getParameter(c.paramId) + dir)), true);
+                event.consumed = true;
