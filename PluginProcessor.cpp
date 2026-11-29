@@ -6,6 +6,7 @@
 #include "pluginterfaces/vst/ivstevents.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 #include "pluginterfaces/vst/ivstmidicontrollers.h"
+#include "pluginterfaces/vst/ivstprocesscontext.h"
 #include "pluginterfaces/base/ibstream.h"
 #include "base/source/fstreamer.h"
 
@@ -14,7 +15,28 @@ using namespace Steinberg::Vst;
 using namespace Kortex;
 
 static const FUID kKortexProcessorUID(0x4B4F5254, 0x45584E4D, 0x36585354, 0x00010100);
-static constexpr int32 kStateMagic = 0x4B525432; // "KRT2"
+static constexpr int32 kStateMagicV2 = 0x4B525432; // "KRT2"
+static constexpr int32 kStateMagicV3 = 0x4B525433; // "KRT3"
+
+static inline void writeStringToStream(IBStream* state, IBStreamer& streamer, const std::string& s) {
+    int32 len = static_cast<int32>(s.size());
+    streamer.writeInt32(len);
+    if (len > 0) {
+        int32 written = 0;
+        state->write(const_cast<char*>(s.data()), len, &written);
+    }
+}
+
+static inline bool readStringFromStream(IBStream* state, IBStreamer& streamer, std::string& out) {
+    int32 len = 0;
+    if (!streamer.readInt32(len) || len < 0 || len > 8192) return false;
+    out.assign(static_cast<size_t>(len), '\0');
+    if (len > 0) {
+        int32 numRead = 0;
+        if (state->read(&out[0], len, &numRead) != kResultTrue || numRead != len) return false;
+    }
+    return true;
+}
 
 class KortexProcessor : public SingleComponentEffect, public IMidiMapping {
 public:
@@ -35,7 +57,15 @@ public:
         tresult res = SingleComponentEffect::initialize(context);
         if (res != kResultTrue) return res;
 
-        addAudioOutput(STR16("Stereo Out"), SpeakerArr::kStereo);
+        // 8 Stereo Output Buses (St. 1 Main + St. 2..8 Multi-Out Aux)
+        addAudioOutput(STR16("St. 1 (Main)"), SpeakerArr::kStereo, BusTypes::kMain, BusInfo::kDefaultActive);
+        addAudioOutput(STR16("St. 2"),        SpeakerArr::kStereo, BusTypes::kAux,  BusInfo::kDefaultActive);
+        addAudioOutput(STR16("St. 3"),        SpeakerArr::kStereo, BusTypes::kAux,  BusInfo::kDefaultActive);
+        addAudioOutput(STR16("St. 4"),        SpeakerArr::kStereo, BusTypes::kAux,  BusInfo::kDefaultActive);
+        addAudioOutput(STR16("St. 5"),        SpeakerArr::kStereo, BusTypes::kAux,  BusInfo::kDefaultActive);
+        addAudioOutput(STR16("St. 6"),        SpeakerArr::kStereo, BusTypes::kAux,  BusInfo::kDefaultActive);
+        addAudioOutput(STR16("St. 7"),        SpeakerArr::kStereo, BusTypes::kAux,  BusInfo::kDefaultActive);
+        addAudioOutput(STR16("St. 8"),        SpeakerArr::kStereo, BusTypes::kAux,  BusInfo::kDefaultActive);
         addEventInput(STR16("MIDI In"), 1);
 
         parameters.addParameter(STR16("Dynamics"), STR16("%"), 0, 0.85, ParameterInfo::kCanAutomate, kParamDynamics);
@@ -95,12 +125,28 @@ public:
         parameters.addParameter(STR16("Fake RR Depth"), STR16("%"), 0, 0.65, ParameterInfo::kCanAutomate, kParamFakeRrDepth);
         parameters.addParameter(STR16("Vel Punch"), STR16("%"), 0, 0.55, ParameterInfo::kCanAutomate, kParamVelPunchAmt);
 
+        // v1.2.0 parameters
+        parameters.addParameter(STR16("Tone"), STR16("%"), 0, 0.50, ParameterInfo::kCanAutomate, kParamTone);
+        parameters.addParameter(STR16("Multi-Out"), STR16(""), 1, 0.00, ParameterInfo::kCanAutomate, kParamMultiOutOn);
+        parameters.addParameter(STR16("Vel Curve"), STR16("%"), 0, 0.50, ParameterInfo::kCanAutomate, kParamVelCurve);
+        parameters.addParameter(STR16("Vel S-Curve"), STR16(""), 1, 0.00, ParameterInfo::kCanAutomate, kParamVelSCurve);
+        parameters.addParameter(STR16("RR Mode"), STR16(""), 2, 0.50, ParameterInfo::kCanAutomate, kParamRrMode);
+        parameters.addParameter(STR16("Ostinato Arp"), STR16(""), 1, 0.00, ParameterInfo::kCanAutomate, kParamArpOn);
+        parameters.addParameter(STR16("Arp Rate"), STR16(""), 2, 0.50, ParameterInfo::kCanAutomate, kParamArpRate);
+        parameters.addParameter(STR16("Arp Swing"), STR16("%"), 0, 0.00, ParameterInfo::kCanAutomate, kParamArpSwing);
+        parameters.addParameter(STR16("Arp Oct"), STR16(""), 1, 0.00, ParameterInfo::kCanAutomate, kParamArpOct);
+        parameters.addParameter(STR16("Arp Scale"), STR16(""), 3, 0.00, ParameterInfo::kCanAutomate, kParamArpScale);
+        parameters.addParameter(STR16("Poly Limit"), STR16(""), 3, 1.00, ParameterInfo::kCanAutomate, kParamPolyLimit);
+
         return kResultTrue;
     }
 
     tresult PLUGIN_API setBusArrangements(SpeakerArrangement* inputs, int32 numIns,
                                           SpeakerArrangement* outputs, int32 numOuts) SMTG_OVERRIDE {
-        if (numIns == 0 && numOuts == 1 && outputs[0] == SpeakerArr::kStereo) {
+        if (numIns == 0 && numOuts >= 1 && numOuts <= kMaxOutputBuses) {
+            for (int32 i = 0; i < numOuts; ++i) {
+                if (outputs[i] != SpeakerArr::kStereo) return kResultFalse;
+            }
             return SingleComponentEffect::setBusArrangements(inputs, numIns, outputs, numOuts);
         }
         return kResultFalse;
@@ -169,15 +215,28 @@ public:
             }
         }
 
-        if (data.numSamples <= 0 || data.numOutputs <= 0 || data.outputs[0].numChannels < 2) {
+        if (data.numSamples <= 0 || data.numOutputs <= 0) {
             return kResultTrue;
         }
 
-        float* outL = data.outputs[0].channelBuffers32[0];
-        float* outR = data.outputs[0].channelBuffers32[1];
-        if (outL && outR) {
-            engine.processBlock(outL, outR, data.numSamples);
-            data.outputs[0].silenceFlags = 0;
+        double tempoBpm = 120.0;
+        if (data.processContext && (data.processContext->state & ProcessContext::kTempoValid)) {
+            tempoBpm = data.processContext->tempo;
+        }
+
+        float* outL[kMaxOutputBuses]{};
+        float* outR[kMaxOutputBuses]{};
+        int buses = std::min<int>(kMaxOutputBuses, data.numOutputs);
+        for (int b = 0; b < buses; ++b) {
+            if (data.outputs[b].numChannels >= 2 && data.outputs[b].channelBuffers32) {
+                outL[b] = data.outputs[b].channelBuffers32[0];
+                outR[b] = data.outputs[b].channelBuffers32[1];
+                data.outputs[b].silenceFlags = 0;
+            }
+        }
+
+        if (outL[0] && outR[0]) {
+            engine.processBlockMulti(outL, outR, buses, data.numSamples, tempoBpm);
         }
 
         return kResultTrue;
@@ -186,21 +245,59 @@ public:
     tresult PLUGIN_API getState(IBStream* state) SMTG_OVERRIDE {
         if (!state) return kResultFalse;
         IBStreamer streamer(state, kLittleEndian);
-        streamer.writeInt32(kStateMagic);
+        streamer.writeInt32(kStateMagicV3);
         streamer.writeInt32(static_cast<int32>(kParamCount));
         for (uint32_t i = 0; i < kParamCount; ++i) {
             streamer.writeFloat(engine.getParameter(i));
         }
 
-        auto files = engine.getLoadedFileList();
-        streamer.writeInt32(static_cast<int32>(files.size()));
-        for (const auto& item : files) {
-            streamer.writeInt32(static_cast<int32>(item.second));
-            int32 len = static_cast<int32>(item.first.size());
-            streamer.writeInt32(len);
-            if (len > 0) {
-                int32 written = 0;
-                state->write(const_cast<char*>(item.first.data()), len, &written);
+        for (int a = 0; a < kNumArticulations; ++a) streamer.writeInt32(engine.getArtOutputBus(a));
+        for (int m = 0; m < 4; ++m) {
+            streamer.writeInt32(engine.getMicOutputBus(m));
+            streamer.writeInt32(engine.getMicMute(m) ? 1 : 0);
+            streamer.writeInt32(engine.getMicSolo(m) ? 1 : 0);
+        }
+        for (int s = 0; s < 16; ++s) streamer.writeFloat(engine.getArpStep(s));
+
+        DesignLayoutState ds = engine.getDesignState();
+        streamer.writeInt32(ds.templateId);
+        writeStringToStream(state, streamer, ds.libraryTitle);
+        writeStringToStream(state, streamer, ds.customSkinPath);
+        streamer.writeFloat(ds.skinOpacity);
+        for (int w = 0; w < 8; ++w) streamer.writeInt32(ds.widgetVisible[w] ? 1 : 0);
+        for (int w = 0; w < 6; ++w) {
+            streamer.writeFloat(ds.widgetDx[w]);
+            streamer.writeFloat(ds.widgetDy[w]);
+        }
+
+        auto snap = engine.getZoneSnapshot();
+        int32 zCount = snap ? static_cast<int32>(snap->zones.size()) : 0;
+        streamer.writeInt32(zCount);
+        if (snap) {
+            for (const auto& z : snap->zones) {
+                writeStringToStream(state, streamer, z->filePath);
+                streamer.writeInt32(z->articulation);
+                streamer.writeInt32(z->rootKey);
+                streamer.writeInt32(z->lowKey);
+                streamer.writeInt32(z->highKey);
+                streamer.writeInt32(z->lowVel);
+                streamer.writeInt32(z->highVel);
+                streamer.writeInt32(z->rrIndex);
+                streamer.writeInt32(z->chokeGroup);
+                streamer.writeInt32(z->outputBus);
+                streamer.writeFloat(z->gainDb);
+                streamer.writeFloat(z->pan);
+                streamer.writeFloat(z->tuneCents);
+                streamer.writeInt32(z->reverse ? 1 : 0);
+                streamer.writeInt32(z->phaseInvert ? 1 : 0);
+                streamer.writeInt32(z->releaseTrigger ? 1 : 0);
+                streamer.writeInt32(z->velXfade ? 1 : 0);
+                streamer.writeInt32(z->loopMode);
+                streamer.writeInt32(static_cast<int32>(z->startOffsetFrames));
+                streamer.writeInt32(static_cast<int32>(z->startModFrames));
+                streamer.writeInt32(static_cast<int32>(z->endOffsetFrames));
+                streamer.writeInt32(static_cast<int32>(z->loopStart));
+                streamer.writeInt32(static_cast<int32>(z->loopEnd));
             }
         }
         return kResultTrue;
@@ -210,7 +307,8 @@ public:
         if (!state) return kResultFalse;
         IBStreamer streamer(state, kLittleEndian);
         int32 magic = 0;
-        if (!streamer.readInt32(magic) || magic != kStateMagic) return kResultFalse;
+        if (!streamer.readInt32(magic)) return kResultFalse;
+        if (magic != kStateMagicV2 && magic != kStateMagicV3) return kResultFalse;
 
         int32 pCount = 0;
         if (!streamer.readInt32(pCount)) return kResultFalse;
@@ -224,31 +322,102 @@ public:
             }
         }
 
-        int32 fileCount = 0;
-        if (streamer.readInt32(fileCount) && fileCount > 0 && fileCount < 4096) {
-            std::vector<std::pair<std::string, int>> toLoad;
-            for (int32 i = 0; i < fileCount; ++i) {
-                int32 art = 0, len = 0;
-                if (!streamer.readInt32(art) || !streamer.readInt32(len)) break;
-                if (len > 0 && len < 4096) {
-                    std::string p(static_cast<size_t>(len), '\0');
-                    int32 numRead = 0;
-                    if (state->read(&p[0], len, &numRead) == kResultTrue && numRead == len) {
-                        toLoad.emplace_back(std::move(p), art);
+        if (magic == kStateMagicV2) {
+            int32 fileCount = 0;
+            if (streamer.readInt32(fileCount) && fileCount > 0 && fileCount < 4096) {
+                std::vector<std::pair<std::string, int>> toLoad;
+                for (int32 i = 0; i < fileCount; ++i) {
+                    int32 art = 0;
+                    std::string p;
+                    if (!streamer.readInt32(art) || !readStringFromStream(state, streamer, p)) break;
+                    if (!p.empty()) toLoad.emplace_back(std::move(p), art);
+                }
+                if (!toLoad.empty()) {
+                    engine.clearAllZones();
+                    for (int art = 0; art < kNumArticulations; ++art) {
+                        std::vector<std::string> artFiles;
+                        for (const auto& item : toLoad) {
+                            if (item.second == art) artFiles.push_back(item.first);
+                        }
+                        if (!artFiles.empty()) engine.loadFilesSync(artFiles, art, false);
                     }
                 }
             }
-            if (!toLoad.empty()) {
-                engine.clearAllZones();
-                for (int art = 0; art < kNumArticulations; ++art) {
-                    std::vector<std::string> artFiles;
-                    for (const auto& item : toLoad) {
-                        if (item.second == art) artFiles.push_back(item.first);
-                    }
-                    if (!artFiles.empty()) {
-                        engine.loadFilesSync(artFiles, art, false);
-                    }
+            return kResultTrue;
+        }
+
+        // V3 full state restore
+        for (int a = 0; a < kNumArticulations; ++a) {
+            int32 b = 0;
+            if (streamer.readInt32(b)) engine.setArtOutputBus(a, b);
+        }
+        for (int m = 0; m < 4; ++m) {
+            int32 b = 0, mu = 0, so = 0;
+            if (streamer.readInt32(b)) engine.setMicOutputBus(m, b);
+            if (streamer.readInt32(mu)) engine.setMicMute(m, mu != 0);
+            if (streamer.readInt32(so)) engine.setMicSolo(m, so != 0);
+        }
+        for (int s = 0; s < 16; ++s) {
+            float sv = 0.7f;
+            if (streamer.readFloat(sv)) engine.setArpStep(s, sv);
+        }
+
+        DesignLayoutState ds;
+        int32 tmpl = 0;
+        if (streamer.readInt32(tmpl)) ds.templateId = std::max(0, std::min(2, tmpl));
+        readStringFromStream(state, streamer, ds.libraryTitle);
+        readStringFromStream(state, streamer, ds.customSkinPath);
+        streamer.readFloat(ds.skinOpacity);
+        for (int w = 0; w < 8; ++w) {
+            int32 v = 1;
+            if (streamer.readInt32(v)) ds.widgetVisible[w] = (v != 0);
+        }
+        for (int w = 0; w < 6; ++w) {
+            streamer.readFloat(ds.widgetDx[w]);
+            streamer.readFloat(ds.widgetDy[w]);
+        }
+        engine.setDesignState(ds);
+
+        int32 zCount = 0;
+        if (streamer.readInt32(zCount) && zCount > 0 && zCount < 4096) {
+            std::vector<std::shared_ptr<SampleZone>> restored;
+            for (int32 i = 0; i < zCount; ++i) {
+                std::string fp;
+                if (!readStringFromStream(state, streamer, fp)) break;
+                int32 art = 0, rk = 60, lk = 0, hk = 127, lv = 1, hv = 127, rr = 1, ch = 0, ob = -1;
+                float gd = 0.0f, pn = 0.0f, tc = 0.0f;
+                int32 rv = 0, ph = 0, rt = 0, vx = 0, lm = 0, so = 0, sm = 0, eo = 0, ls = 0, le = 0;
+                if (!streamer.readInt32(art) || !streamer.readInt32(rk) || !streamer.readInt32(lk) ||
+                    !streamer.readInt32(hk)  || !streamer.readInt32(lv) || !streamer.readInt32(hv) ||
+                    !streamer.readInt32(rr)  || !streamer.readInt32(ch) || !streamer.readInt32(ob) ||
+                    !streamer.readFloat(gd)  || !streamer.readFloat(pn) || !streamer.readFloat(tc) ||
+                    !streamer.readInt32(rv)  || !streamer.readInt32(ph) || !streamer.readInt32(rt) ||
+                    !streamer.readInt32(vx)  || !streamer.readInt32(lm) || !streamer.readInt32(so) ||
+                    !streamer.readInt32(sm)  || !streamer.readInt32(eo) || !streamer.readInt32(ls) ||
+                    !streamer.readInt32(le)) {
+                    break;
                 }
+                if (auto z = loadWavZone(fp, art)) {
+                    z->articulation = art;
+                    z->rootKey = rk; z->lowKey = lk; z->highKey = hk;
+                    z->lowVel = lv; z->highVel = hv; z->rrIndex = rr;
+                    z->chokeGroup = ch; z->outputBus = ob;
+                    z->gainDb = gd; z->pan = pn; z->tuneCents = tc;
+                    z->reverse = (rv != 0); z->phaseInvert = (ph != 0);
+                    z->releaseTrigger = (rt != 0); z->velXfade = (vx != 0);
+                    z->loopMode = lm; z->hasLoop = (lm != kLoopOff);
+                    z->startOffsetFrames = static_cast<uint32_t>(std::max<int32>(0, so));
+                    z->startModFrames = static_cast<uint32_t>(std::max<int32>(0, sm));
+                    if (eo > 0 && static_cast<uint32_t>(eo) <= z->totalFrames) z->endOffsetFrames = static_cast<uint32_t>(eo);
+                    z->loopStart = static_cast<uint32_t>(std::max<int32>(0, ls));
+                    z->loopEnd = std::min(z->totalFrames - 1, static_cast<uint32_t>(std::max<int32>(0, le)));
+                    restored.push_back(z);
+                }
+            }
+            if (!restored.empty()) {
+                engine.mutateZones([&](std::vector<std::shared_ptr<SampleZone>>& zs) {
+                    zs = std::move(restored);
+                }, "Restored DAW session zones.");
             }
         }
         return kResultTrue;

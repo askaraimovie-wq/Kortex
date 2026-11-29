@@ -1,10 +1,10 @@
 cmake_minimum_required(VERSION 3.19.0)
 
 # ==============================================================================
-# KORTEX VERSION CONTROL (Change ONLY here for v1.1.0..9 -> v1.2.0)
+# KORTEX VERSION CONTROL (v1.2.0 Creator Mode)
 # ==============================================================================
 set(KORTEX_VERSION_MAJOR 1)
-set(KORTEX_VERSION_MINOR 1)
+set(KORTEX_VERSION_MINOR 2)
 set(KORTEX_VERSION_PATCH 0)
 set(KORTEX_VERSION "${KORTEX_VERSION_MAJOR}.${KORTEX_VERSION_MINOR}.${KORTEX_VERSION_PATCH}")
 

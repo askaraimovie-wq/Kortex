@@ -19,7 +19,7 @@ jobs:
         run: |
           $txt = Get-Content CMakeLists.txt -Raw
           $maj = if ($txt -match 'KORTEX_VERSION_MAJOR\s+(\d+)') { $Matches[1] } else { '1' }
-          $min = if ($txt -match 'KORTEX_VERSION_MINOR\s+(\d+)') { $Matches[1] } else { '1' }
+          $min = if ($txt -match 'KORTEX_VERSION_MINOR\s+(\d+)') { $Matches[1] } else { '2' }
           $pat = if ($txt -match 'KORTEX_VERSION_PATCH\s+(\d+)') { $Matches[1] } else { '0' }
           $ver = "$maj.$min.$pat"
           Write-Host "Detected Kortex Version: v$ver"
